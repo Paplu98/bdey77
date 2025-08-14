@@ -1,0 +1,58 @@
+//@version=6
+indicator(title="GG Shot v6", shorttitle="GG Shot", overlay=true, format=format.price, precision=2)
+
+// === Inputs ===
+length      = input.int(14, title="Lookback Period")
+multiplier  = input.float(1.0, title="Band Multiplier", step=0.1)
+useATR      = input(true, title="Use ATR for Volatility?")
+showSignals = input(true, title="Show Buy/Sell Signals?")
+showTP_SL   = input(true, title="Show TP/SL Zones")
+tpPercent   = input.float(1.5, title="Take Profit %", minval=0.1)
+slPercent   = input.float(1.0, title="Stop Loss %", minval=0.1)
+
+// === Core Band Calculations ===
+basis    = ta.sma(close, length)
+atrValue = ta.atr(length)
+highRange = ta.highest(high, length) - basis
+lowRange  = basis - ta.lowest(low, length)
+
+upperBand = basis + (useATR ? atrValue * multiplier : highRange * multiplier)
+lowerBand = basis - (useATR ? atrValue * multiplier : lowRange * multiplier)
+
+// === Entry Conditions ===
+longCond  = ta.crossover(close, upperBand)
+shortCond = ta.crossunder(close, lowerBand)
+
+// === Entry Prices ===
+var float longEntryPrice  = na
+var float shortEntryPrice = na
+longEntryPrice  := longCond  ? close : longEntryPrice
+shortEntryPrice := shortCond ? close : shortEntryPrice
+
+// === TP/SL Calculation ===
+tpLong   = longEntryPrice  * (1 + tpPercent / 100)
+slLong   = longEntryPrice  * (1 - slPercent / 100)
+tpShort  = shortEntryPrice * (1 - tpPercent / 100)
+slShort  = shortEntryPrice * (1 + slPercent / 100)
+
+// === Plots ===
+plot(basis, "Basis", color=color.new(#2962FF, 0), linewidth=2)
+plot(upperBand, "Upper Band", color=color.new(#4CAF50, 0))
+plot(lowerBand, "Lower Band", color=color.new(#FF5252, 0))
+
+// === Entry Signals ===
+plotshape(showSignals and longCond, title="Buy", location=location.belowbar, color=color.green, style=shape.triangleup, size=size.small)
+plotshape(showSignals and shortCond, title="Sell", location=location.abovebar, color=color.red, style=shape.triangledown, size=size.small)
+
+// === TP/SL Lines ===
+plot(showTP_SL and not na(longEntryPrice)  ? tpLong  : na, title="TP Long", color=color.lime, linewidth=1)
+plot(showTP_SL and not na(longEntryPrice)  ? slLong  : na, title="SL Long", color=color.red, linewidth=1)
+plot(showTP_SL and not na(shortEntryPrice) ? tpShort : na, title="TP Short", color=color.lime, linewidth=1)
+plot(showTP_SL and not na(shortEntryPrice) ? slShort : na, title="SL Short", color=color.red, linewidth=1)
+
+// === Alerts ===
+alertcondition(longCond, title="Buy Signal", message="GG Shot Buy Signal: Price crossed above Upper Band")
+alertcondition(shortCond, title="Sell Signal", message="GG Shot Sell Signal: Price crossed below Lower Band")
+
+// === Optional Background ===
+bgcolor(longCond ? color.new(color.green, 85) : shortCond ? color.new(color.red, 85) : na)
